@@ -16,7 +16,6 @@
     <symbol id="i-check" viewBox="0 0 20 20"><path d="m5 10.5 3.25 3.25L15 7"/></symbol>
     <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 5v10M5 10h10"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 20 20"><path d="m8 6 4 4-4 4"/></symbol>
-    <symbol id="i-file" viewBox="0 0 48 48"><path d="M13 6h15l9 9v25a2.5 2.5 0 0 1-2.5 2.5h-21.5A2.5 2.5 0 0 1 10.5 40V8.5A2.5 2.5 0 0 1 13 6Z"/><path d="M27.5 6.5V13a2.5 2.5 0 0 0 2.5 2.5h6.5M17 24h14M17 30h14M17 36h8"/></symbol>
   </svg>
 
   <header class="toolbar">
@@ -24,38 +23,38 @@
       <h1 id="file-name">DayZ Loot Editor</h1>
       <p id="status" role="status"></p>
     </div>
-    <label class="search glass">
+    <label class="search">
       <svg><use href="#i-search"/></svg>
       <input id="search" type="search" placeholder="Search items" aria-label="Search items" autocomplete="off" spellcheck="false">
     </label>
     <div class="actions">
-      <div class="pair glass">
+      <div class="pair">
         <button id="undo" type="button" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
         <button id="redo" type="button" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
       </div>
-      <button id="open" class="button glass" type="button" title="Open a file (Ctrl+O)">Open</button>
-      <button id="save-as" class="button glass" type="button" title="Save a copy under another name (Ctrl+Shift+S)">Save as</button>
+      <button id="open" class="button outline" type="button" title="Open a file (Ctrl+O)">Open</button>
+      <button id="save-as" class="button outline" type="button" title="Save a copy under another name (Ctrl+Shift+S)">Save as</button>
       <button id="save" class="button primary" type="button" title="Save (Ctrl+S)">Save</button>
-      <button id="view" class="button round glass" type="button" popovertarget="view-menu" aria-label="View options" title="View options"><svg><use href="#i-sliders"/></svg></button>
+      <button id="view" class="button square outline" type="button" popovertarget="view-menu" aria-label="View options" title="View options"><svg><use href="#i-sliders"/></svg></button>
     </div>
   </header>
 
   <main class="workspace">
-    <nav id="filters" class="panel glass" aria-label="Filters"></nav>
-    <section id="table" class="panel glass" aria-label="Items"></section>
-    <aside id="inspector" class="panel glass" aria-label="Selected items"></aside>
+    <nav id="filters" class="panel" aria-label="Filters"></nav>
+    <section id="table" class="panel" aria-label="Items"></section>
+    <aside id="inspector" class="panel" aria-label="Selected items"></aside>
   </main>
 
-  <section id="welcome" class="glass">
-    <svg><use href="#i-file"/></svg>
+  <section id="welcome">
+    <img src="icon.svg" alt="">
     <h2>Open your loot table</h2>
     <p>It’s called <b>types.xml</b> and it’s in your server’s mission folder, under <b>db</b>. You can also drop it here.</p>
     <button id="welcome-open" class="button primary large" type="button">Open types.xml</button>
   </section>
 
-  <div id="view-menu" class="menu glass" popover></div>
-  <div id="toast" class="toast glass" role="status" popover="manual"></div>
-  <div id="drop" class="drop" hidden><p class="glass">Drop to open</p></div>
-  <dialog id="dialog" class="glass" aria-labelledby="dialog-title"></dialog>
+  <div id="view-menu" class="menu" popover></div>
+  <div id="toast" class="toast" role="status" popover="manual"></div>
+  <div id="drop" class="drop" hidden><p>Drop to open</p></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 </body>
 </html>

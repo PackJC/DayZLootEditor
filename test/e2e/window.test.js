@@ -19,7 +19,7 @@ describe('the window', { concurrency: 4 }, () => {
       return {
         refused,
         name: document.querySelector('.item-name').textContent,
-        images: document.images.length,
+        images: document.querySelectorAll('img:not([src="icon.svg"])').length,
         hacked: window.hacked,
         node: [typeof require, typeof process, typeof module],
         bridge: Object.keys(window.app).sort(),

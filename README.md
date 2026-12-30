@@ -1,65 +1,72 @@
+<img src="src/renderer/icon.svg" width="96" alt="">
+
 # DayZ Loot Editor
-<p align="center">
-  <img src="https://user-images.githubusercontent.com/34726562/158786714-dddaf7a1-9b25-465e-ac3e-02c280ff064b.png" />
 
- <br>
-  A GUI made in Electron to configure DayZ Standalone Loot Tables
-  <br>
- Created with Electron powered by Nodejs
+A Windows app for editing the loot table of a DayZ server. Search for an item, change it, save. No more Ctrl+F through thousands of lines of XML.
 
- ## Download
-<a href="https://github.com/PackJC/DayZLootEditor/releases/download/v1.0.0/dayz-loot-editor-Setup-1.0.0.exe" download>Download .exe</a>
-  
-## Reason
-It's hard editing loot tables for DayZ. Did you know there are over 20,000 items to adjust values for in the game?
-This tool makes it very easy for users to simply search by name for the item they're looking for. Sort items numerically, or alphabetically - both ways you can do with this simple tool.
-Once finished editing, simple hit the 'save' button. BAM! You're finished with your servers loot tables - NO MORE CTRL + F each and every time you need to find something, looking through messy lines of XML. 
-Hope you enjoy using! :) 
+![The editor in light mode, showing the weapons in a loot table](media/screenshots/light.png)
 
+![The editor in dark mode, with three items being edited together](media/screenshots/dark.png)
 
+## Download
 
-## Usage
-The loot table of DayZ (Standalone) is stored in a XML file inside 
-this folder: 
-<br>`DayZServer\mpmissions\dayzOffline.chernarusplus\db\types.xml`
+Get the installer from the [latest release](https://github.com/PackJC/DayZLootEditor/releases/latest).
 
-To start, open the file `types.xml`. This file is your servers loot table. On the first time the file gets saved, a backup file containing the original content with the name `types.xml.original.xml` will be created.
+## What it does
 
-## Installing Project
+- **Finds things fast.** Search by name, or filter by category, usage, value and tag. Click a column heading to sort.
+- **Edits one item or a thousand.** Select several items and change them together. You can also multiply, add or subtract, for example to raise the nominal and min of every military weapon by half.
+- **Undoes anything.** Every change can be undone and redone, and unsaved items are marked.
+- **Leaves the rest of your file alone.** Only the values you change are rewritten. Comments, spacing, item order and anything the editor doesn't recognise stay exactly as they were.
 
-You must have Nodejs, npm, GitHub, and relevant packages downloaded for the project to work. If you are running the
-source code, you must install the developer dependencies. If you are running the executable, then you can simply launcher the application with no further need to installation instruction. Otherwise, follow the directions below.
-<br>
-1. Move into the directory of the files
-`cd dayzlooteditor`
-<br>
-2. Install all required packages for the project
-`npm i .`
-<br>
-3. Start the project
-`npm start`
+## Using it
 
-Electrum window should pop up, this window is the application.
+Your server's loot table is called `types.xml`. For Chernarus it's here:
 
-## Developer Dependencies
-1) xml2js
-2) table-to-json (jQuery Plugin)
-3) jQuery
-4) bootstrap
-5) fs
+```
+DayZServer\mpmissions\dayzOffline.chernarusplus\db\types.xml
+```
 
+Open that file in the editor, or drop it onto the window. Select an item to edit it on the right, or double-click a number in the table. Restart the server after saving so it reads the new values.
 
-## Screenshots
-Screenshot from Version 0.95
-![screenshot0 95](https://user-images.githubusercontent.com/34726562/152403124-0056b038-8bb0-4dce-a85b-fe40b1506abf.PNG)
+| Keys | |
+| --- | --- |
+| Ctrl+O, Ctrl+S, Ctrl+Shift+S | Open, save, save as |
+| Ctrl+F | Search |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl or Shift and click, Ctrl+A | Select several items, or everything shown |
+| Enter in the table | Edit the selected item's numbers. Use Tab and the up and down arrows to move between them |
 
+### Backups
 
+The first time you save over a file, the editor keeps the original next to it as `types.xml.original.xml`. It never overwrites that copy.
 
-## Recommended Software
+If you open the same file again another day, the first save also keeps the file as it was that day, as `types.xml.previous.xml`. That one is replaced each time.
 
- A free program called Fiddle which can be found https://www.electronjs.org/
-Fiddle makes it easy to edit projects built with Electronjs. This project was developed using Fiddle and WebStorm. 
+## Working on the code
+
+You need [Node.js](https://nodejs.org/) 22 or newer.
+
+```
+npm install
+npm start
+```
+
+| Command | |
+| --- | --- |
+| `npm test` | Tests loading, editing and saving |
+| `npm run test:app` | Opens the real app and clicks through it |
+| `npm run build` | Builds the Windows installer into `dist` |
+| `npm run deploy` | Builds it and publishes a GitHub release, which installed copies then update to |
+
+To run the tests on your own server's file too, set `DAYZ_TYPES_XML` to its path first. The tests only ever work on a copy.
+
+The code is plain JavaScript with no build step:
+
+- `src/core` reads and edits `types.xml`. It keeps the original text and replaces only the characters an edit touches.
+- `src/main` is the Electron side: the window, files, backups and updates.
+- `src/renderer` is the interface. It has no access to Node.js or your files, only to the functions in `src/preload.cjs`.
 
 ## License
-  GNU GENERAL PUBLIC LICENSE
 
+[GNU General Public License v3.0](LICENSE)

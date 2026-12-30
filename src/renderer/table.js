@@ -10,17 +10,17 @@ const EXTRA_ROWS = 6;
 
 // `width` is the smallest width. Columns with `grow` share out whatever space is left.
 const COLUMNS = [
-  { key: 'name', width: 190, grow: 2.2, always: true },
+  { key: 'name', width: 200, grow: 2, always: true },
   { key: 'category', width: 96, grow: 0.6 },
-  { key: 'nominal', width: 78 },
+  { key: 'nominal', width: 80 },
   { key: 'min', width: 56 },
   { key: 'lifetime', width: 78 },
   { key: 'restock', width: 76 },
   { key: 'cost', width: 62, optional: true },
   { key: 'quantmin', width: 80, optional: true },
   { key: 'quantmax', width: 82, optional: true },
-  { key: 'usage', width: 104, grow: 1.6 },
-  { key: 'value', width: 84, grow: 1 },
+  { key: 'usage', width: 100, grow: 1.6 },
+  { key: 'value', width: 98, grow: 1 },
   { key: 'tag', width: 74, grow: 0.5, optional: true },
   ...FLAGS.map((key) => ({ key, width: 78, optional: true })),
 ].map((column) => ({ ...column, number: NUMBER_FIELDS.includes(column.key) || FLAGS.includes(column.key) }));
@@ -186,8 +186,6 @@ export class Table {
     row.setAttribute('aria-selected', selected);
     row.classList.toggle('changed', this.#isChanged(item));
     row.classList.toggle('focused', position === this.#focused);
-    row.classList.toggle('joined', selected && this.#selection.has(this.#items[position + 1]));
-    row.classList.toggle('joins', selected && this.#selection.has(this.#items[position - 1]));
     this.#columns.forEach(({ key }, index) => {
       const cell = row.children[index];
       const text = cellText(item.view, key);

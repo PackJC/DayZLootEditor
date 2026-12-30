@@ -61,7 +61,7 @@ function createWindow() {
     title: 'DayZ Loot Editor',
     titleBarStyle: 'hidden',
     titleBarOverlay: titleBarColors(),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0d1016' : '#e8edf5',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12130e' : '#cfc9b5',
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   if (settings.maximized) window.maximize();
@@ -111,7 +111,7 @@ function createWindow() {
 function titleBarColors() {
   return {
     color: '#00000000',
-    symbolColor: nativeTheme.shouldUseDarkColors ? '#f5f5f7' : '#1d1d1f',
+    symbolColor: nativeTheme.shouldUseDarkColors ? '#ece7d7' : '#22231a',
     height: TITLE_BAR_HEIGHT,
   };
 }

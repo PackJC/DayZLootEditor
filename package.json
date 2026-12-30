@@ -27,7 +27,7 @@
     "server tool"
   ],
   "author": "PackJC",
-  "license": "CC0-1.0",
+  "license": "GPL-3.0-only",
   "build": {
     "appId": "com.electron.dayz-loot-editor",
     "copyright": "Copyright © 2022 PackJC",
