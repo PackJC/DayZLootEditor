@@ -5,3 +5,4 @@ electron-builder.yml
 dist/
 build/
 electron-builder.yml
+.idea/
