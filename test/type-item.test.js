@@ -89,14 +89,14 @@ test('new elements copy the quotes, spacing and line endings of the file', () =>
 
 test('broken files are refused, with the line of the problem', () => {
   const cases = [
-    ['<types>\n<type name="A">\n</types>', /<type> is closed by <\/types> \(line 3, column 1\)/],
-    ['<types>\n<type name="A>\n</type></types>', /"name" is missing a quote \(line 2/],
-    ['<types><type name="A"/>', /<types> is never closed/],
-    ['<spawnabletypes/>', /main element is <spawnabletypes>/],
-    ['<types/><types/>', /second main element/],
-    ['', /no <types> element/],
-    ['hello', /outside the main element/],
-    ['<types><!-- x </types>', /comment is never closed/],
+    ['<types>\n<type name="A">\n</types>', 'xmlWrongClose', { open: '<type>', close: '</types>', line: 3, column: 1 }],
+    ['<types>\n<type name="A>\n</type></types>', 'xmlNoQuote', { attribute: 'name', line: 2, column: 7 }],
+    ['<types><type name="A"/>', 'xmlNeverClosed', { tag: '<types>', line: 1, column: 1 }],
+    ['<spawnabletypes/>', 'xmlWrongRoot', { tag: '<spawnabletypes>', file: 'types.xml', root: '<types>', line: 1, column: 1 }],
+    ['<types/><types/>', 'xmlSecondRoot', { line: 1, column: 9 }],
+    ['', 'xmlNoRoot', { root: '<types>', line: 1, column: 1 }],
+    ['hello', 'xmlTextOutside', { line: 1, column: 1 }],
+    ['<types><!-- x </types>', 'xmlCommentOpen', { line: 1, column: 8 }],
   ];
-  for (const [text, message] of cases) assert.throws(() => TypesDocument.parse(text), message);
+  for (const [text, key, values] of cases) assert.throws(() => TypesDocument.parse(text), { key, values });
 });

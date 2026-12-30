@@ -10,7 +10,11 @@ export const ORIGIN = 'app://editor';
 export const START_PAGE = `${ORIGIN}/renderer/index.html`;
 
 const SOURCE = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+const FOLDERS = ['renderer', 'core', 'languages'];
+const TYPES = {
+  '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
+  '.svg': 'image/svg+xml', '.png': 'image/png',
+};
 
 // Only the app's own scripts and styles run, nothing is fetched from the internet, and
 // "trusted-types 'none'" makes the browser itself refuse any attempt to insert HTML.
@@ -35,7 +39,7 @@ export function servePages() {
   protocol.handle('app', async (request) => {
     const { host, pathname } = new URL(request.url);
     const file = path.join(SOURCE, decodeURIComponent(pathname));
-    const allowed = ['renderer', 'core'].some((folder) => file.startsWith(path.join(SOURCE, folder) + path.sep));
+    const allowed = FOLDERS.some((folder) => file.startsWith(path.join(SOURCE, folder) + path.sep));
     const type = TYPES[path.extname(file)];
     if (host !== 'editor' || !allowed || !type) return new Response('Not found', { status: 404 });
     try {

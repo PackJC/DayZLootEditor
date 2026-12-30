@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell,
+  app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell, systemPreferences,
 } from 'electron';
 import electronUpdater from 'electron-updater';
+import { isLanguage, loadTexts, pickLanguage } from '../languages/index.js';
 import { FileError, FileStore } from './file-store.js';
 import { ORIGIN, registerScheme, servePages, START_PAGE } from './page-protocol.js';
 import { loadSettings, saveSettings } from './settings.js';
@@ -11,17 +12,20 @@ import { loadSettings, saveSettings } from './settings.js';
 const PRELOAD = fileURLToPath(new URL('../preload.cjs', import.meta.url));
 const XML_FILES = [{ name: 'XML', extensions: ['xml'] }];
 const THEMES = ['system', 'light', 'dark'];
-const TITLE_BAR_HEIGHT = 60;
+const TITLE_BAR_HEIGHT = 40;
+const COPYRIGHT = 'Smoky Mountain Software © 2022-2026';
 
 /** The only pages the interface can ask to open in the browser. */
 const LINKS = {
   guide: 'https://dayz.fandom.com/wiki/Central_Loot_Economy',
-  readme: 'https://github.com/PackJC/DayZLootEditor#readme',
   source: 'https://github.com/PackJC/DayZLootEditor',
+  company: 'https://www.smokymountainsoftware.com',
 };
 
 const store = new FileStore();
 let settings = {};
+let language = 'en';
+let t = null; // Gives texts in that language.
 let window = null;
 let pageReady = false;
 let mayClose = false;
@@ -41,8 +45,9 @@ if (app.requestSingleInstanceLock()) {
   app.quit();
 }
 
-function start() {
+async function start() {
   settings = loadSettings();
+  await useLanguage(isLanguage(settings.language) ? settings.language : pickLanguage(app.getPreferredSystemLanguages()));
   nativeTheme.themeSource = THEMES.includes(settings.theme) ? settings.theme : 'system';
   servePages();
   session.defaultSession.setPermissionRequestHandler((contents, permission, answer) => answer(false));
@@ -52,16 +57,21 @@ function start() {
   checkForUpdates();
 }
 
+async function useLanguage(code) {
+  t = await loadTexts(code);
+  language = code;
+}
+
 function createWindow() {
   window = new BrowserWindow({
     ...windowBounds(),
-    minWidth: 1080,
-    minHeight: 560,
+    minWidth: 480,
+    minHeight: 400,
     show: false,
     title: 'DayZ Loot Editor',
     titleBarStyle: 'hidden',
     titleBarOverlay: titleBarColors(),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12130e' : '#cfc9b5',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#17181b' : '#ffffff',
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   if (settings.maximized) window.maximize();
@@ -70,8 +80,8 @@ function createWindow() {
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   webContents.on('will-navigate', (event) => event.preventDefault());
   webContents.on('context-menu', (event, { isEditable, selectionText }) => {
-    if (isEditable) Menu.buildFromTemplate([{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }]).popup({ window });
-    else if (selectionText) Menu.buildFromTemplate([{ role: 'copy' }]).popup({ window });
+    if (isEditable) Menu.buildFromTemplate(['cut', 'copy', 'paste'].map((role) => ({ role, label: t(role) }))).popup({ window });
+    else if (selectionText) Menu.buildFromTemplate([{ role: 'copy', label: t('copy') }]).popup({ window });
   });
 
   const recolor = () => window?.setTitleBarOverlay(titleBarColors());
@@ -96,22 +106,24 @@ function createWindow() {
   window.on('unresponsive', async () => {
     const { response } = await dialog.showMessageBox(window, {
       type: 'warning',
-      message: 'The editor isn’t responding.',
-      detail: 'If you close it now, unsaved changes are lost.',
-      buttons: ['Wait', 'Close'],
+      message: t('notResponding'),
+      detail: t('notRespondingText'),
+      buttons: [t('wait'), t('close')],
       cancelId: 0,
     });
     if (response === 1) window?.destroy();
   });
 
-  window.once('ready-to-show', () => window.show());
+  // The page asks to be shown once its texts are in place. If it can't, show whatever there is.
+  setTimeout(() => window?.show(), 4000);
   window.loadURL(START_PAGE);
 }
 
 function titleBarColors() {
+  const ink = nativeTheme.shouldUseDarkColors ? '#f1f2f4' : '#14161a';
   return {
     color: '#00000000',
-    symbolColor: nativeTheme.shouldUseDarkColors ? '#ece7d7' : '#22231a',
+    symbolColor: nativeTheme.inForcedColorsMode ? systemPreferences.getColor('window-text').slice(0, 7) : ink,
     height: TITLE_BAR_HEIGHT,
   };
 }
@@ -125,7 +137,7 @@ function windowBounds() {
       && bounds.y >= workArea.y - 10 && bounds.y < workArea.y + workArea.height - 100);
   if (usable) return bounds;
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
-  return { width: Math.min(1400, width), height: Math.min(880, height) };
+  return { width: Math.min(1440, width), height: Math.min(900, height) };
 }
 
 function rememberWindow() {
@@ -151,14 +163,14 @@ function fileArgument(args) {
 
 // ---- Requests from the page ----
 
-/** Answers a request, but only from the app's own page. Expected errors become messages. */
+/** Answers a request, but only from the app's own page. Expected problems become answers. */
 function handle(channel, action) {
   ipcMain.handle(channel, async (event, ...values) => {
     if (!event.senderFrame?.url.startsWith(`${ORIGIN}/`)) throw new Error('Unknown sender');
     try {
       return await action(...values);
     } catch (error) {
-      if (error instanceof FileError) return { error: error.message };
+      if (error instanceof FileError) return { error: { key: error.key, values: error.values } };
       throw error;
     }
   });
@@ -166,13 +178,18 @@ function handle(channel, action) {
 
 handle('ready', () => {
   pageReady = true;
-  return { version: app.getVersion(), theme: nativeTheme.themeSource, file: fileArgument(process.argv) };
+  return {
+    version: app.getVersion(), copyright: COPYRIGHT, electron: process.versions.electron,
+    theme: nativeTheme.themeSource, language, file: fileArgument(process.argv),
+  };
 });
+
+handle('show', () => window?.show());
 
 handle('open', async (filePath) => {
   if (typeof filePath === 'string') return { file: await store.open(path.resolve(filePath)) };
   const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-    title: 'Open types.xml', properties: ['openFile'], filters: XML_FILES,
+    title: t('openTypes', { file: 'types.xml' }), properties: ['openFile'], filters: XML_FILES,
   });
   return canceled ? { canceled } : { file: await store.open(filePaths[0]) };
 });
@@ -184,7 +201,7 @@ handle('save', async (text, { overwrite = false } = {}) => {
 
 handle('save-as', async (text) => {
   const { canceled, filePath } = await dialog.showSaveDialog(window, {
-    title: 'Save a copy', defaultPath: store.path ?? 'types.xml', filters: XML_FILES,
+    title: t('saveCopy'), defaultPath: store.path ?? 'types.xml', filters: XML_FILES,
   });
   return canceled ? { canceled } : { file: await store.save(String(text), filePath) };
 });
@@ -193,6 +210,13 @@ handle('set-theme', (theme) => {
   if (!THEMES.includes(theme)) return;
   nativeTheme.themeSource = theme;
   settings = { ...settings, theme };
+  saveSettings(settings);
+});
+
+handle('set-language', async (code) => {
+  if (!isLanguage(code)) return;
+  await useLanguage(code);
+  settings = { ...settings, language: code };
   saveSettings(settings);
 });
 
@@ -209,13 +233,21 @@ handle('install-update', () => {
   electronUpdater.autoUpdater.quitAndInstall();
 });
 
+handle('check-for-updates', async () => {
+  try {
+    const { isUpdateAvailable, updateInfo } = await electronUpdater.autoUpdater.checkForUpdates();
+    return isUpdateAvailable ? { state: 'updateFound', version: updateInfo.version } : { state: 'upToDate' };
+  } catch (error) {
+    return { state: error.code === 'ERR_UPDATER_NO_PUBLISHED_VERSIONS' ? 'upToDate' : 'updateFailed' };
+  }
+});
+
 // ---- Updates ----
 
 /** Downloads a newer release in the background. It's installed when the app closes. */
 function checkForUpdates() {
-  if (!app.isPackaged) return;
   const { autoUpdater } = electronUpdater;
   autoUpdater.on('update-downloaded', ({ version }) => window?.webContents.send('update-ready', version));
   autoUpdater.on('error', (error) => console.warn('Update check failed:', error.message));
-  autoUpdater.checkForUpdates().catch(() => {}); // Already reported by the "error" event.
+  if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {}); // Already reported by the "error" event.
 }

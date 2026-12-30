@@ -3,24 +3,25 @@
 
 import { cleanNumber, FLAGS, labelOf, NUMBER_FIELDS } from '../core/type-item.js';
 import { el } from './dom.js';
-import { FIELDS } from './labels.js';
+import { hintFor, labelFor, shortLabelFor } from './labels.js';
+import { t } from './language.js';
 
 const ROW_HEIGHT = 34;
 const EXTRA_ROWS = 6;
 
-// `width` is the smallest width. Columns with `grow` share out whatever space is left.
+// `width` is the smallest width, unless the heading needs more. Columns with `grow` share out whatever space is left.
 const COLUMNS = [
-  { key: 'name', width: 200, grow: 2, always: true },
-  { key: 'category', width: 96, grow: 0.6 },
-  { key: 'nominal', width: 80 },
-  { key: 'min', width: 56 },
+  { key: 'name', width: 160, grow: 2, always: true },
+  { key: 'category', width: 92, grow: 0.6 },
+  { key: 'nominal', width: 76 },
+  { key: 'min', width: 52 },
   { key: 'lifetime', width: 78 },
-  { key: 'restock', width: 76 },
+  { key: 'restock', width: 72 },
   { key: 'cost', width: 62, optional: true },
   { key: 'quantmin', width: 80, optional: true },
   { key: 'quantmax', width: 82, optional: true },
-  { key: 'usage', width: 100, grow: 1.6 },
-  { key: 'value', width: 98, grow: 1 },
+  { key: 'usage', width: 84, grow: 1.6 },
+  { key: 'value', width: 88, grow: 1 },
   { key: 'tag', width: 74, grow: 0.5, optional: true },
   ...FLAGS.map((key) => ({ key, width: 78, optional: true })),
 ].map((column) => ({ ...column, number: NUMBER_FIELDS.includes(column.key) || FLAGS.includes(column.key) }));
@@ -43,50 +44,56 @@ export class Table {
   #anchor = -1;
   #sort = {};
   #isChanged = () => false;
+  #selectAll;
   #editor = null;
   #frame = 0;
 
   /**
    * `events` has beforeSelect(), select(items), sort(column), edit(item, field, value),
-   * invalid(field) and clearFilters().
+   * invalid(field) and clearFilters(). Call setColumns() before anything else.
    */
   constructor(root, events) {
     this.#events = events;
     this.#head = el('div', { class: 'head', role: 'row' });
     this.#body = el('div', { class: 'rows', role: 'rowgroup' });
-    this.#message = el(
-      'div',
-      { class: 'message', hidden: true },
-      el('p', {}, 'No items match.'),
-      el('button', { class: 'button', type: 'button', onclick: () => events.clearFilters() }, 'Clear search and filters'),
-    );
+    this.#message = el('div', { class: 'message', hidden: true });
     this.#scroller = el('div', {
-      class: 'scroller', tabIndex: 0, role: 'grid', 'aria-label': 'Items', 'aria-multiselectable': 'true',
+      class: 'scroller', tabIndex: 0, role: 'grid', 'aria-multiselectable': 'true',
       onscroll: () => this.#schedule(),
       onkeydown: (event) => this.#onKey(event),
+      onfocus: () => this.#scroller.classList.toggle('keyboard', this.#scroller.matches(':focus-visible')),
     }, this.#head, this.#body);
     this.#body.addEventListener('mousedown', (event) => this.#onPress(event));
     this.#body.addEventListener('dblclick', (event) => this.#onDoubleClick(event));
     root.append(this.#scroller, this.#message);
-    new ResizeObserver(() => this.#schedule()).observe(this.#scroller);
+    new ResizeObserver(() => {
+      this.#setWidths(); // Nothing can be measured until the list is on screen.
+      this.#schedule();
+    }).observe(this.#scroller);
   }
 
   get selection() {
     return this.#items.filter((item) => this.#selection.has(item));
   }
 
+  /** Chooses the columns, and shows them in the language that's in use. */
   setColumns(isShown) {
     this.finishEditing();
+    this.#scroller.ariaLabel = t('itemList');
+    this.#message.replaceChildren(
+      el('p', {}, t('noMatches')),
+      el('button', { class: 'button', type: 'button', onclick: () => this.#events.clearFilters() }, t('clearSearch')),
+    );
     this.#columns = COLUMNS.filter((column) => column.always || isShown(column.key));
-    const tracks = this.#columns.map(({ width, grow }) => (grow ? `minmax(${width}px, ${grow}fr)` : `${width}px`));
-    const total = this.#columns.reduce((sum, { width }) => sum + width, 0);
-    this.#scroller.style.setProperty('--columns', tracks.join(' '));
-    this.#scroller.style.setProperty('--columns-width', `${total}px`);
     this.#head.replaceChildren(...this.#columns.map(({ key, number }) => el(
       'div',
-      { class: number ? 'cell number' : 'cell', role: 'columnheader', 'data-key': key },
-      el('button', { type: 'button', title: headerHint(key), onclick: () => this.#events.sort(key) }, FIELDS[key].short ?? FIELDS[key].label),
+      { class: cellClass(key, number), role: 'columnheader', 'data-key': key },
+      key === 'name' ? this.#createSelectAll() : null,
+      el('button', {
+        type: 'button', 'data-hint': `${hintFor(key)} ${t('sortHint')}`.trim(), onclick: () => this.#events.sort(key),
+      }, shortLabelFor(key)),
     )));
+    this.#showSelectAll();
     this.#scroller.setAttribute('aria-colcount', this.#columns.length);
     this.#showSort();
     for (const row of this.#rows) row.remove();
@@ -108,6 +115,7 @@ export class Table {
     this.#body.style.height = `${items.length * ROW_HEIGHT}px`;
     this.#scroller.setAttribute('aria-rowcount', items.length + 1);
     this.#message.hidden = items.length > 0;
+    this.#showSelectAll();
     this.#showSort();
     if (!keepPosition) this.#scroller.scrollTop = 0;
     this.refresh();
@@ -129,13 +137,39 @@ export class Table {
     this.#selected();
   }
 
-  focus() {
-    this.#scroller.focus({ preventScroll: true });
+  focus(options) {
+    this.#scroller.focus({ preventScroll: true, ...options });
   }
 
   /** Commits the cell being edited, if any. */
   finishEditing() {
     this.#editor?.finish(true);
+  }
+
+  /** Headings are longer in some languages, so they're measured. */
+  #setWidths() {
+    const { style } = this.#scroller;
+    style.setProperty('--columns', `repeat(${this.#columns.length}, max-content)`);
+    const widths = this.#columns.map(({ width }, index) => Math.max(width, Math.ceil(this.#head.children[index].offsetWidth)));
+    style.setProperty('--columns', this.#columns.map(({ grow }, index) => (grow ? `minmax(${widths[index]}px, ${grow}fr)` : `${widths[index]}px`)).join(' '));
+    style.setProperty('--columns-width', `${widths.reduce((sum, width) => sum + width, 0)}px`);
+  }
+
+  #createSelectAll() {
+    this.#selectAll = el('input', {
+      type: 'checkbox', 'aria-label': t('selectAll'),
+      onchange: (event) => {
+        this.#events.beforeSelect();
+        this.#selection = new Set(event.target.checked ? this.#items : []);
+        this.#selected();
+      },
+    });
+    return el('label', { class: 'tick', 'data-hint': t('selectAll') }, this.#selectAll);
+  }
+
+  #showSelectAll() {
+    this.#selectAll.checked = this.#items.length > 0 && this.#selection.size === this.#items.length;
+    this.#selectAll.indeterminate = this.#selection.size > 0 && !this.#selectAll.checked;
   }
 
   // ---- Drawing ----
@@ -167,7 +201,12 @@ export class Table {
     const row = el(
       'div',
       { class: 'row', role: 'row' },
-      ...this.#columns.map(({ number }) => el('div', { class: number ? 'cell number' : 'cell', role: 'gridcell' })),
+      ...this.#columns.map(({ key, number }) => el('div', { class: cellClass(key, number), role: 'gridcell' }, ...(key === 'name' ? [
+        // Shows what aria-selected says, so screen readers and the Tab key skip it.
+        el('span', { class: 'tick', 'aria-hidden': 'true' }, el('input', { type: 'checkbox', tabIndex: -1 })),
+        el('span', { class: 'dot' }),
+        el('span', { dir: 'ltr' }),
+      ] : []))),
     );
     this.#body.append(row);
     row.position = -1;
@@ -184,13 +223,16 @@ export class Table {
     row.style.transform = `translateY(${position * ROW_HEIGHT}px)`;
     row.setAttribute('aria-rowindex', position + 2);
     row.setAttribute('aria-selected', selected);
-    row.classList.toggle('changed', this.#isChanged(item));
+    row.querySelector('.tick input').checked = selected;
+    const changed = this.#isChanged(item);
+    row.classList.toggle('changed', changed);
+    row.ariaDescription = changed ? t('unsaved') : null;
     row.classList.toggle('focused', position === this.#focused);
     this.#columns.forEach(({ key }, index) => {
-      const cell = row.children[index];
+      const cell = key === 'name' ? row.children[index].lastChild : row.children[index];
       const text = cellText(item.view, key);
       if (cell.textContent !== (text ?? '–')) cell.textContent = text ?? '–';
-      cell.title = text?.includes(', ') ? text : '';
+      cell.title = key === 'name' || text?.includes(', ') ? text : '';
       cell.classList.toggle('missing', text === null);
     });
   }
@@ -201,13 +243,14 @@ export class Table {
       if (active) cell.setAttribute('aria-sort', this.#sort.descending ? 'descending' : 'ascending');
       else cell.removeAttribute('aria-sort');
     }
+    this.#setWidths(); // The arrow needs room too.
   }
 
   // ---- Selecting ----
 
   #onPress(event) {
     const row = event.target.closest('.row');
-    if (!row || event.target.closest('input')) return;
+    if (!row || event.target.closest('.cell-editor')) return;
     if (event.button !== 0) return;
     const { position } = row;
     this.#scroller.classList.remove('keyboard');
@@ -215,10 +258,9 @@ export class Table {
     if (event.shiftKey) {
       event.preventDefault(); // Stops the browser from selecting the text in between.
       this.#selectRange(position, event.ctrlKey);
-    } else if (event.ctrlKey) {
-      const item = this.#items[position];
-      if (!this.#selection.delete(item)) this.#selection.add(item);
-      this.#anchor = position;
+    } else if (event.ctrlKey || event.target.closest('.tick')) {
+      event.preventDefault(); // The checkbox is redrawn from the selection.
+      this.#toggle(position);
     } else {
       this.#selection = new Set([this.#items[position]]);
       this.#anchor = position;
@@ -226,6 +268,12 @@ export class Table {
     this.#focused = position;
     this.focus();
     this.#selected();
+  }
+
+  #toggle(position) {
+    const item = this.#items[position];
+    if (!this.#selection.delete(item)) this.#selection.add(item);
+    this.#anchor = position;
   }
 
   #selectRange(position, add) {
@@ -237,6 +285,7 @@ export class Table {
 
   #selected() {
     this.refresh();
+    this.#showSelectAll();
     this.#events.select(this.selection);
   }
 
@@ -267,12 +316,17 @@ export class Table {
       this.#events.beforeSelect();
       const position = Math.max(0, Math.min(this.#items.length - 1, target));
       if (event.shiftKey) this.#selectRange(position, false);
-      else {
+      else if (!event.ctrlKey) { // Ctrl only moves, so that Space can pick separate items.
         this.#selection = new Set([this.#items[position]]);
         this.#anchor = position;
       }
       this.#focused = position;
       this.#reveal(position);
+      this.#selected();
+    } else if (event.key === ' ' && this.#focused !== -1) {
+      event.preventDefault();
+      this.#events.beforeSelect();
+      this.#toggle(this.#focused);
       this.#selected();
     } else if (event.key.toLowerCase() === 'a' && event.ctrlKey) {
       event.preventDefault();
@@ -294,7 +348,7 @@ export class Table {
   #onDoubleClick(event) {
     const cell = event.target.closest('.cell');
     const row = event.target.closest('.row');
-    if (row && cell && !event.ctrlKey && !event.shiftKey) this.#edit(row.position, [...row.children].indexOf(cell));
+    if (row && cell && !event.ctrlKey && !event.shiftKey && !event.target.closest('.tick')) this.#edit(row.position, [...row.children].indexOf(cell));
   }
 
   #edit(position, columnIndex) {
@@ -307,7 +361,7 @@ export class Table {
     const item = this.#items[position];
     const input = el('input', {
       class: 'cell-editor', type: 'text', inputMode: 'numeric', value: item.view[column.key] ?? '',
-      'aria-label': `${FIELDS[column.key].label} of ${item.view.name}`,
+      'aria-label': `${labelFor(column.key)}, ${item.view.name}`,
     });
     // The input floats over the cell, so redrawing the row can't disturb it.
     input.style.gridColumn = columnIndex + 1;
@@ -357,11 +411,8 @@ export class Table {
 
 function cellText(view, key) {
   if (key === 'name' || NUMBER_FIELDS.includes(key)) return view[key];
-  if (FLAGS.includes(key)) return { 0: 'No', 1: 'Yes' }[view.flags[key]] ?? view.flags[key];
+  if (FLAGS.includes(key)) return { 0: t('no'), 1: t('yes') }[view.flags[key]] ?? view.flags[key];
   return view[key].length ? view[key].map(labelOf).join(', ') : null;
 }
 
-function headerHint(key) {
-  const { hint, detail } = FIELDS[key];
-  return `${hint ?? detail ?? ''} Click to sort.`.trim();
-}
+const cellClass = (key, number) => `cell${number ? ' number' : ''}${key === 'name' ? ' name' : ''}`;

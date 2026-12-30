@@ -26,11 +26,14 @@
     "editor",
     "server tool"
   ],
-  "author": "PackJC",
+  "author": {
+    "name": "Smoky Mountain Software",
+    "url": "https://www.smokymountainsoftware.com"
+  },
   "license": "GPL-3.0-only",
   "build": {
     "appId": "com.electron.dayz-loot-editor",
-    "copyright": "Copyright © 2022 PackJC",
+    "copyright": "Smoky Mountain Software © 2022-2026",
     "files": [
       "src/**/*",
       "package.json",
@@ -46,7 +49,25 @@
     },
     "nsis": {
       "guid": "0380fd27-659e-5520-aa2f-193f7ca926f9",
-      "artifactName": "dayz-loot-editor-Setup-${version}.${ext}"
+      "artifactName": "dayz-loot-editor-Setup-${version}.${ext}",
+      "uninstallDisplayName": "${productName}",
+      "uninstallUrlHelp": "https://github.com/PackJC/DayZLootEditor/issues",
+      "uninstallUrlInfoAbout": "https://www.smokymountainsoftware.com",
+      "uninstallUrlUpdateInfo": "https://github.com/PackJC/DayZLootEditor/releases",
+      "installerLanguages": [
+        "en_US",
+        "es_ES",
+        "fr_FR",
+        "de_DE",
+        "it_IT",
+        "pt_BR",
+        "ru_RU",
+        "zh_CN",
+        "ja_JP",
+        "ko_KR",
+        "hi_IN",
+        "ar_SA"
+      ]
     },
     "electronLanguages": [
       "en-US"

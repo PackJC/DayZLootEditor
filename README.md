@@ -4,9 +4,9 @@
 
 A Windows app for editing the loot table of a DayZ server. Search for an item, change it, save. No more Ctrl+F through thousands of lines of XML.
 
-![The editor in light mode, showing the weapons in a loot table](media/screenshots/light.png)
+![The editor in light mode, showing a loot table with one item open for editing](media/screenshots/light.png)
 
-![The editor in dark mode, with three items being edited together](media/screenshots/dark.png)
+![The editor in dark mode, with several items being edited together](media/screenshots/dark.png)
 
 ## Download
 
@@ -18,10 +18,12 @@ If you have version 1.0.0, download the new installer yourself. It replaces the 
 
 ## What it does
 
-- **Finds things fast.** Search by name, or filter by category, usage, value and tag. Click a column heading to sort.
+- **Finds things fast.** Search by name, or filter by category, usage, value, tag or unsaved changes. Click a column heading to sort.
 - **Edits one item or a thousand.** Select several items and change them together. You can also multiply, add or subtract, for example to raise the nominal and min of every military weapon by half.
+- **Speaks 12 languages.** English, Spanish, French, German, Italian, Portuguese, Russian, Chinese, Japanese, Korean, Hindi and Arabic. It starts in the language of your Windows, and you can change it under **Settings**, along with light or dark mode and the columns shown.
+- **Works for everyone.** It can be used with only the keyboard, a screen reader, large text or a Windows contrast theme, and is built to meet WCAG 2.2 AA.
 - **Undoes anything.** Every change can be undone and redone, and unsaved items are marked.
-- **Leaves the rest of your file alone.** Only the values you change are rewritten. Comments, spacing, item order and anything the editor doesn't recognise stay exactly as they were.
+- **Leaves the rest of your file alone.** Only the values you change are rewritten. Comments, spacing, item order and anything the editor doesn't recognize stay exactly as they were.
 
 ## Using it
 
@@ -39,7 +41,9 @@ Open that file in the editor, or drop it onto the window. Select an item to edit
 | Ctrl+F | Search |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl or Shift and click, Ctrl+A | Select several items, or everything shown |
+| Ctrl and the up and down arrows, then Space | Select separate items with the keyboard |
 | Enter in the table | Edit the selected item's numbers. Use Tab and the up and down arrows to move between them |
+| F6 | Move to the next part of the window |
 
 ### Backups
 
@@ -65,13 +69,18 @@ npm start
 
 To run the tests on your own server's file too, set `DAYZ_TYPES_XML` to its path first. The tests only ever work on a copy.
 
-Keep `build.nsis.guid` in `package.json` as it is. Windows uses it to recognise 1.0.0 as the same app, so changing it would leave people with two copies.
+Keep `build.nsis.guid` in `package.json` as it is. Windows uses it to recognize 1.0.0 as the same app, so changing it would leave people with two copies.
 
 The code is plain JavaScript with no build step:
 
 - `src/core` reads and edits `types.xml`. It keeps the original text and replaces only the characters an edit touches.
 - `src/main` is the Electron side: the window, files, backups and updates.
+- `src/languages` holds the texts, one file per language. To fix a translation, edit its file. `npm test` checks that every language has every text.
 - `src/renderer` is the interface. It has no access to Node.js or your files, only to the functions in `src/preload.cjs`.
+
+## About
+
+Made by [Smoky Mountain Software](https://www.smokymountainsoftware.com). Found a problem or have an idea? [Open an issue](https://github.com/PackJC/DayZLootEditor/issues).
 
 ## License
 

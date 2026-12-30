@@ -61,17 +61,17 @@ describe('the window', { concurrency: 4 }, () => {
   test('remembers the theme and the columns', async (t) => {
     const { page, electron } = await launch(t, Buffer.from(TRICKY));
     const isDark = () => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
-    await page.click('#view');
-    await page.getByText('Dark', { exact: true }).click();
+    await page.click('#settings');
+    await page.getByRole('radio', { name: 'Dark' }).click();
     await until(isDark, 'the dark theme');
-    await page.locator('#view-menu').getByText('Cost').click();
-    await page.getByRole('columnheader', { name: 'Cost' }).waitFor();
-    await page.getByText('Light', { exact: true }).click();
+    await page.locator('#panel').getByText('Cost').click();
+    await page.locator('.head [data-key="cost"]').waitFor();
+    await page.getByRole('radio', { name: 'Light' }).click();
     await until(async () => !await isDark(), 'the light theme');
-    await page.getByText('Dark', { exact: true }).click();
+    await page.getByRole('radio', { name: 'Dark' }).click();
 
     await page.reload();
-    await page.getByRole('button', { name: 'Open types.xml' }).or(page.locator('.row').first()).waitFor();
+    await page.locator('.row').first().waitFor();
     assert.equal(await electron.evaluate(({ nativeTheme }) => nativeTheme.themeSource), 'dark');
     await page.getByRole('columnheader', { name: 'Cost' }).waitFor({ state: 'attached' });
   });

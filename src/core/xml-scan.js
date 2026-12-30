@@ -6,13 +6,14 @@
 // is an error. Harmless oddities (a bare "&", "--" inside a comment) are let through,
 // because they are written back exactly as they were found.
 
+/** `key` and `values` name a text in src/languages, so the message can be shown in any language. */
 export class XmlError extends Error {
-  constructor(message, text, position) {
+  constructor(key, values, text, position) {
     const { line, column } = lineAndColumn(text, position);
-    super(`${message} (line ${line}, column ${column})`);
+    super(`${key} (line ${line}, column ${column})`);
     this.name = 'XmlError';
-    this.line = line;
-    this.column = column;
+    this.key = key;
+    this.values = { ...values, line, column };
   }
 }
 
@@ -52,13 +53,13 @@ export function* scan(text) {
       position = next === -1 ? text.length : next;
       yield { kind: 'text', start, end: position };
     } else if (text.startsWith('<!--', start)) {
-      position = endOf(text, '-->', start + 4, start, 'This comment is never closed');
+      position = endOf(text, '-->', start + 4, start, 'xmlCommentOpen');
       yield { kind: 'comment', start, end: position };
     } else if (text.startsWith('<![CDATA[', start)) {
-      position = endOf(text, ']]>', start + 9, start, 'This CDATA section is never closed');
+      position = endOf(text, ']]>', start + 9, start, 'xmlCdataOpen');
       yield { kind: 'cdata', start, end: position };
     } else if (text.startsWith('<?', start)) {
-      position = endOf(text, '?>', start + 2, start, 'This <? instruction is never closed');
+      position = endOf(text, '?>', start + 2, start, 'xmlInstructionOpen');
       yield { kind: 'instruction', start, end: position };
     } else if (text.startsWith('<!DOCTYPE', start)) {
       position = endOfDoctype(text, start);
@@ -66,7 +67,7 @@ export function* scan(text) {
     } else if (text[start + 1] === '/') {
       const name = matchAt(NAME, text, start + 2);
       const end = start + 2 + name.length + matchAt(SPACE, text, start + 2 + name.length).length;
-      if (!name || text[end] !== '>') throw new XmlError('This closing tag is broken', text, start);
+      if (!name || text[end] !== '>') throw new XmlError('xmlCloseBroken', {}, text, start);
       position = end + 1;
       yield { kind: 'close', name, start, end: position };
     } else {
@@ -77,9 +78,9 @@ export function* scan(text) {
   }
 }
 
-function endOf(text, marker, from, start, message) {
+function endOf(text, marker, from, start, key) {
   const found = text.indexOf(marker, from);
-  if (found === -1) throw new XmlError(message, text, start);
+  if (found === -1) throw new XmlError(key, {}, text, start);
   return found + marker.length;
 }
 
@@ -95,12 +96,12 @@ function endOfDoctype(text, start) {
     else if (character === ']') depth--;
     else if (character === '>' && depth <= 0) return i + 1;
   }
-  throw new XmlError('This DOCTYPE is never closed', text, start);
+  throw new XmlError('xmlDoctypeOpen', {}, text, start);
 }
 
 function openTag(text, start) {
   const name = matchAt(NAME, text, start + 1);
-  if (!name) throw new XmlError('There is a stray "<" here', text, start);
+  if (!name) throw new XmlError('xmlStrayBracket', {}, text, start);
   const attributes = [];
   let position = start + 1 + name.length;
   for (;;) {
@@ -114,11 +115,11 @@ function openTag(text, start) {
     }
     const attributeStart = position;
     const attribute = matchAt(NAME, text, position);
-    if (!attribute || !space) throw new XmlError(`The <${name}> tag is broken`, text, position);
+    if (!attribute || !space) throw new XmlError('xmlTagBroken', { tag: `<${name}>` }, text, position);
     position += attribute.length;
     position += matchAt(SPACE, text, position).length;
     if (text[position] !== '=') {
-      throw new XmlError(`The attribute "${attribute}" has no value`, text, attributeStart);
+      throw new XmlError('xmlNoValue', { attribute }, text, attributeStart);
     }
     position += 1;
     position += matchAt(SPACE, text, position).length;
@@ -128,7 +129,7 @@ function openTag(text, start) {
     const value = valueEnd === -1 ? '' : text.slice(valueStart, valueEnd);
     // A "<" can't appear in an attribute. If one does, a quote is missing further back.
     if (valueEnd === -1 || value.includes('<')) {
-      throw new XmlError(`The attribute "${attribute}" is missing a quote`, text, attributeStart);
+      throw new XmlError('xmlNoQuote', { attribute }, text, attributeStart);
     }
     position = valueEnd + 1;
     attributes.push({

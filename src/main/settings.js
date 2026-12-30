@@ -1,4 +1,4 @@
-// The app's own preferences: the theme, and where the window was.
+// The app's own preferences: the theme, the language, and where the window was.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

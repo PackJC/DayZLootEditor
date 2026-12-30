@@ -4,12 +4,17 @@ import { History } from '../core/history.js';
 import { emptyQuery, filterOptions, isFiltering, runQuery, sortItems } from '../core/query.js';
 import { setNumber } from '../core/type-item.js';
 import { TypesDocument } from '../core/types-document.js';
-import { ask, isAsking, notify, showError } from './dialogs.js';
-import { byId, countOf, el, formatCount, icon } from './dom.js';
+import { describeProblem } from '../languages/index.js';
+import { showAbout } from './about.js';
+import { ask, isAsking, isPanelOpen, notify, showError } from './dialogs.js';
+import { byId, el } from './dom.js';
 import { Filters } from './filters.js';
-import { Inspector, rangeMessage } from './inspector.js';
-import { FIELDS } from './labels.js';
-import { CHOOSABLE_COLUMNS, Table } from './table.js';
+import { Inspector, numberLabel, rangeMessage } from './inspector.js';
+import { labelFor } from './labels.js';
+import { itemCount, t, useLanguage } from './language.js';
+import { loadColumns, showSettings } from './settings.js';
+import { Table } from './table.js';
+import './hints.js';
 
 const { app } = window;
 const search = byId('search');
@@ -23,14 +28,17 @@ let shownCount = 0;
 let optionNames = '';
 let running = null; // The file action in progress, if any.
 
-const filters = new Filters(byId('filters'), () => showItems());
+const filters = new Filters(byId('filters'), () => showItems(), () => {
+  clearFilters();
+  search.focus();
+});
 const inspector = new Inspector(byId('inspector'), (label, change) => edit(label, table.selection, change));
 const table = new Table(byId('table'), {
   beforeSelect: () => inspector.commit(),
   select: (items) => inspector.show(items),
   sort: sortBy,
-  edit: (item, field, value) => edit(`${FIELDS[field].label}: ${value ?? 'none'}`, [item], (raw, style) => setNumber(raw, field, value, style)),
-  invalid: (field) => notify(`${FIELDS[field].label} wasn’t changed. ${rangeMessage(field)}.`),
+  edit: (item, field, value) => edit(numberLabel(field, value), [item], (raw, style) => setNumber(raw, field, value, style)),
+  invalid: (field) => notify(`${t('notChanged', { field: labelFor(field) })} ${rangeMessage(field)}`),
   clearFilters,
 });
 
@@ -65,25 +73,24 @@ function showEdits() {
 function showCounts(counts) {
   const total = types.items.length;
   const changed = types.changedCount;
-  filters.update({ query, counts, total, changed });
+  filters.update({ query, counts, changed });
 
   document.body.classList.toggle('unsaved', changed > 0);
   document.title = `${changed ? '• ' : ''}${file.name} – DayZ Loot Editor`;
   byId('file-name').textContent = file.name;
   byId('file-name').title = file.path;
-  const items = isFiltering(query) ? `${formatCount(shownCount)} of ${countOf(total, 'item')}` : countOf(total, 'item');
-  byId('status').replaceChildren(el('span', {}, items), ...(changed ? [el('b', {}, `${formatCount(changed)} unsaved`)] : []));
+  const items = isFiltering(query) ? t('shownCount', { shown: shownCount, count: total }) : itemCount(total);
+  byId('status').replaceChildren(el('span', {}, items), ...(changed ? [el('b', {}, t('unsavedCount', { count: changed }))] : []));
   byId('save').disabled = !changed;
 
-  showHistoryButton('undo', history.undoLabel, 'Ctrl+Z');
-  showHistoryButton('redo', history.redoLabel, 'Ctrl+Y');
+  showHistoryButton('undo', history.undoLabel);
+  showHistoryButton('redo', history.redoLabel);
 }
 
-function showHistoryButton(name, label, keys) {
+function showHistoryButton(name, label) {
   const button = byId(name);
-  const verb = name === 'undo' ? 'Undo' : 'Redo';
-  button.disabled = label === null;
-  button.title = label === null ? `Nothing to ${name}` : `${verb} “${label}” (${keys})`;
+  button.disabled = !label;
+  button.dataset.hint = label ? t(`${name}Hint`, { change: label() }) : '';
 }
 
 function sortBy(column) {
@@ -116,7 +123,9 @@ function step(direction) {
   showEdits();
   const items = done.changes.map((change) => change.item);
   table.select(items);
-  notify(`${direction === 'undo' ? 'Undid' : 'Redid'} “${done.label}” on ${items.length === 1 ? items[0].view.name : countOf(items.length, 'item')}`);
+  notify(t(direction === 'undo' ? 'undone' : 'redone', {
+    change: done.label(), items: items.length === 1 ? items[0].view.name : itemCount(items.length),
+  }));
 }
 
 // ---- Files ----
@@ -124,12 +133,12 @@ function step(direction) {
 /** Runs one file action at a time, so a double click can't start two. */
 async function exclusively(action) {
   if (running) return;
-  running = action().catch((error) => showError('Something went wrong', error.message));
+  running = action().catch((error) => showError(t('wentWrong'), error.message));
   await running;
   running = null;
 }
 
-/** Offers to save first. Resolves to false if the person wants to stop. */
+/** Offers to save first. Resolves to false if the person wants to stop. `action` names the button for not saving. */
 async function mayDiscard(action) {
   if (types) {
     inspector.commit();
@@ -137,20 +146,20 @@ async function mayDiscard(action) {
   }
   if (!types?.changedCount) return true;
   const answer = await ask({
-    title: `Save your changes to ${file.name}?`,
-    message: `${countOf(types.changedCount, 'item')} ${types.changedCount === 1 ? 'has' : 'have'} changes that will be lost if you don’t save.`,
-    buttons: [['Save', 'save', 'primary'], ['Cancel', null], [`${action} without saving`, 'discard', 'danger']],
+    title: t('saveChanges', { file: file.name }),
+    message: t('changesLost', { count: types.changedCount }),
+    buttons: [[t('save'), 'save', 'primary'], [t('cancel'), null], [t(action), 'discard', 'danger']],
   });
   if (answer === 'save') return save();
   return answer === 'discard';
 }
 
 async function open(path) {
-  if (!await mayDiscard('Open')) return;
+  if (!await mayDiscard('openWithoutSaving')) return;
   const result = path ? await app.openFile(path) : await app.chooseFile();
   if (result.canceled) return;
   if (result.error) {
-    await showError('That file couldn’t be opened', result.error);
+    await showError(t('openFailed'), describeProblem(t, result.error));
     return;
   }
   file = result.file;
@@ -167,7 +176,7 @@ async function open(path) {
   inspector.setOptions(options);
   showItems();
   table.select([]);
-  table.focus();
+  table.focus({ focusVisible: false });
 }
 
 /** Resolves to true if the file was saved. */
@@ -182,14 +191,14 @@ async function save({ copy = false, overwrite = false } = {}) {
   const result = copy ? await app.saveAs(text) : await app.save(text, { overwrite });
   if (result.canceled) return false;
   if (result.error) {
-    await showError('Your changes aren’t saved', result.error);
+    await showError(t('saveFailed'), describeProblem(t, result.error));
     return false;
   }
   if (result.conflict) {
     const answer = await ask({
-      title: `${file.name} has changed on disk`,
-      message: 'Another program changed or moved it after you opened it. Saving here replaces that version, after making a backup of it.',
-      buttons: [['Save a copy', 'copy', 'primary'], ['Cancel', null], ['Replace it', 'overwrite', 'danger']],
+      title: t('changedOnDisk', { file: file.name }),
+      message: t('changedOnDiskText'),
+      buttons: [[t('saveCopy'), 'copy', 'primary'], [t('cancel'), null], [t('replaceIt'), 'overwrite', 'danger']],
     });
     return answer ? save({ [answer]: true }) : false;
   }
@@ -198,7 +207,7 @@ async function save({ copy = false, overwrite = false } = {}) {
   types.markSaved(written);
   if (query.changedOnly) showItems();
   else showEdits();
-  notify(file.backup ? `Saved. The earlier version is in ${file.backup}` : `Saved ${file.name}`);
+  notify(file.backup ? t('savedWithBackup', { backup: file.backup }) : t('saved', { file: file.name }));
   return true;
 }
 
@@ -210,6 +219,15 @@ byId('save').onclick = () => exclusively(save);
 byId('save-as').onclick = () => exclusively(() => save({ copy: true }));
 byId('undo').onclick = () => step('undo');
 byId('redo').onclick = () => step('redo');
+byId('settings').onclick = () => showSettings(settings, {
+  language: async (code) => {
+    await app.setLanguage(code);
+    await showLanguage(code);
+  },
+  theme: (theme) => app.setTheme(theme),
+  columns: showColumns,
+});
+byId('about').onclick = () => showAbout(info);
 
 search.addEventListener('input', () => {
   query.text = search.value;
@@ -224,11 +242,31 @@ search.addEventListener('keydown', (event) => {
 /** True while an input has text that hasn't been applied, so Ctrl+Z should undo the typing. */
 function isTyping() {
   const active = document.activeElement;
-  return active === search || active?.matches('.cell-editor, dialog input');
+  return active === search || active?.matches('.cell-editor');
+}
+
+/** F6 goes from one part of the window to the next, as in other Windows programs. */
+function nextArea(backward) {
+  const areas = ['toolbar', 'filters', 'items', 'inspector', 'side'].map(byId);
+  const here = areas.findIndex((area) => area.contains(document.activeElement));
+  for (let count = 1; count <= areas.length; count++) {
+    const area = areas.at((here + (backward ? -count : count)) % areas.length);
+    const targets = area.id === 'side' ? '.side-foot button' : area.id === 'items' ? '.scroller' : 'button:enabled, input, select';
+    const target = [...area.querySelectorAll(targets)].find((node) => node.checkVisibility());
+    if (target) {
+      target.focus({ focusVisible: true });
+      return;
+    }
+  }
 }
 
 window.addEventListener('keydown', (event) => {
-  if (!event.ctrlKey || event.altKey || isAsking()) return;
+  if (isAsking() || isPanelOpen()) return;
+  if (event.key === 'F6') {
+    event.preventDefault();
+    nextArea(event.shiftKey);
+  }
+  if (!event.ctrlKey || event.altKey) return;
   const key = event.key.toLowerCase();
   const action = {
     o: () => exclusively(open),
@@ -257,50 +295,22 @@ window.addEventListener('drop', (event) => {
   if (path) exclusively(() => open(path));
 });
 
-// ---- The view menu ----
+// ---- Settings ----
 
-const COLUMN_KEY = 'columns';
+const settings = { theme: 'system', columns: loadColumns() };
 
-function columnChoices() {
-  let saved = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(COLUMN_KEY)) ?? {};
-  } catch { /* Damaged settings. Use the defaults. */ }
-  return Object.fromEntries(CHOOSABLE_COLUMNS.map(({ key, shown }) => [key, saved[key] ?? shown]));
+function showColumns() {
+  table.setColumns((key) => settings.columns[key]);
 }
 
-function buildViewMenu({ version, theme }) {
-  const columns = columnChoices();
-  table.setColumns((key) => columns[key]);
-
-  const themes = el('div', { class: 'segments', role: 'radiogroup', 'aria-label': 'Appearance' }, ...[['System', 'system'], ['Light', 'light'], ['Dark', 'dark']].map(([label, value]) => el(
-    'label',
-    {},
-    el('input', { type: 'radio', name: 'theme', value, checked: value === theme, onchange: () => app.setTheme(value) }),
-    el('span', {}, label),
-  )));
-  const toggles = CHOOSABLE_COLUMNS.map(({ key }) => el(
-    'label',
-    { class: 'check' },
-    el('input', {
-      type: 'checkbox', checked: columns[key],
-      onchange: (event) => {
-        columns[key] = event.target.checked;
-        localStorage.setItem(COLUMN_KEY, JSON.stringify(columns));
-        table.setColumns((name) => columns[name]);
-      },
-    }),
-    icon('check'),
-    el('span', {}, FIELDS[key].label),
-  ));
-  const link = (label, name) => el('button', { class: 'link', type: 'button', onclick: () => app.openLink(name) }, label);
-  byId('view-menu').append(
-    el('h2', {}, 'Appearance'),
-    themes,
-    el('h2', {}, 'Columns'),
-    el('div', { class: 'checks' }, ...toggles),
-    el('footer', {}, link('Loot economy guide', 'guide'), link('Read me', 'readme'), link('Source code', 'source'), el('small', {}, `Version ${version}`)),
-  );
+/** Puts everything on screen into another language. The open file and the selection stay as they are. */
+async function showLanguage(code) {
+  await useLanguage(code);
+  inspector.build();
+  showColumns();
+  if (!types) return;
+  optionNames = ''; // Rebuilds the filters and the choices too.
+  showEdits();
 }
 
 // ---- Starting, closing and updating ----
@@ -310,16 +320,18 @@ app.onCloseRequested(async () => {
   if (isAsking()) return;
   await running; // Let a save finish first.
   exclusively(async () => {
-    if (await mayDiscard('Close')) app.close();
+    if (await mayDiscard('closeWithoutSaving')) app.close();
   });
 });
-app.onUpdateReady((version) => notify(`Version ${version} is ready to install`, {
-  label: 'Restart now',
+app.onUpdateReady((version) => notify(t('updateReady', { version }), {
+  label: t('restartNow'),
   run: () => exclusively(async () => {
-    if (await mayDiscard('Restart')) app.installUpdate();
+    if (await mayDiscard('restartWithoutSaving')) app.installUpdate();
   }),
 }));
 
 const info = await app.ready();
-buildViewMenu(info);
+settings.theme = info.theme;
+await showLanguage(info.language);
+app.show();
 if (info.file) await exclusively(() => open(info.file));

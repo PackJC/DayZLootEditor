@@ -9,12 +9,13 @@ import { TypesDocument } from '../core/types-document.js';
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 const UTF16_BOM = Buffer.from([0xff, 0xfe]);
 
-/** An error whose message is written for the person using the app. */
+/** An expected problem. `key` and `values` name a text in src/languages for the person using the app. */
 export class FileError extends Error {
-  constructor(message, code) {
-    super(message);
+  constructor(key, values = {}) {
+    super(key);
     this.name = 'FileError';
-    this.code = code;
+    this.key = key;
+    this.values = values;
   }
 }
 
@@ -72,7 +73,7 @@ export class FileStore {
    * Returns the name of the backup if one was made.
    */
   async save(text, filePath = this.path) {
-    if (!this.#file) throw new FileError('No file is open.', 'NOT_OPEN');
+    if (!this.#file) throw new FileError('noFileOpen');
     const { encoding } = this.#file;
     const bytes = encodeFile(text, encoding);
     checkOutput(text, bytes);
@@ -128,11 +129,11 @@ async function readTypes(filePath) {
     document = TypesDocument.parse(text);
   } catch (error) {
     if (error.name !== 'XmlError') throw error;
-    throw new FileError(`${error.message}.`, 'NOT_TYPES');
+    throw new FileError(error.key, error.values);
   }
   // The promise this app makes: a file it can't write back exactly is a file it won't open.
   if (!encodeFile(document.toString(), encoding).equals(bytes)) {
-    throw new FileError('This file has characters that can’t be saved back exactly, so it wasn’t opened.', 'NOT_EXACT');
+    throw new FileError('notExact');
   }
   return { bytes, text, encoding };
 }
@@ -143,7 +144,7 @@ function checkOutput(text, bytes) {
     TypesDocument.parse(text);
     if (bytes.length === 0) throw new Error('empty');
   } catch {
-    throw new FileError('The edited file isn’t valid XML, so nothing was saved.', 'BAD_OUTPUT');
+    throw new FileError('badOutput');
   }
 }
 
@@ -180,12 +181,12 @@ async function replaceFile(target, bytes) {
 function explain(error, name, action) {
   if (error instanceof FileError) return error;
   const reason = {
-    ENOENT: action === 'open' ? 'It isn’t there any more.' : 'The folder isn’t there any more.',
-    EISDIR: 'It’s a folder, not a file.',
-    EPERM: 'It’s read-only, or another program is using it.',
-    EACCES: 'You don’t have permission, or another program is using it.',
-    EBUSY: 'Another program is using it.',
-    ENOSPC: 'The disk is full.',
-  }[error.code] ?? `Windows reported: ${error.message}`;
-  return new FileError(`Couldn’t ${action} ${name}. ${reason}`, error.code);
+    ENOENT: action === 'open' ? 'reasonGone' : 'reasonFolderGone',
+    EISDIR: 'reasonFolder',
+    EPERM: 'reasonReadOnly',
+    EACCES: 'reasonNoAccess',
+    EBUSY: 'reasonInUse',
+    ENOSPC: 'reasonFull',
+  }[error.code] ?? 'reasonOther';
+  return new FileError(action === 'open' ? 'cantOpen' : 'cantSave', { file: name, reason, details: error.message });
 }

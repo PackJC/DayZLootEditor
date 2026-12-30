@@ -32,9 +32,9 @@ export class TypesDocument {
     for (const token of scan(text)) {
       if (token.kind === 'open') {
         if (stack.length === 0) {
-          if (rootSeen) throw new XmlError('There is a second main element here', text, token.start);
+          if (rootSeen) throw new XmlError('xmlSecondRoot', {}, text, token.start);
           if (token.name !== 'types') {
-            throw new XmlError(`The main element is <${token.name}>, and a types.xml file starts with <types>`, text, token.start);
+            throw new XmlError('xmlWrongRoot', { tag: `<${token.name}>`, file: 'types.xml', root: '<types>' }, text, token.start);
           }
           rootSeen = true;
         }
@@ -44,18 +44,18 @@ export class TypesDocument {
         else if (isItem) finishItem(token.end);
       } else if (token.kind === 'close') {
         const open = stack.pop();
-        if (!open) throw new XmlError(`There is a stray </${token.name}> here`, text, token.start);
+        if (!open) throw new XmlError('xmlStrayClose', { tag: `</${token.name}>` }, text, token.start);
         if (open.name !== token.name) {
-          throw new XmlError(`<${open.name}> is closed by </${token.name}>`, text, token.start);
+          throw new XmlError('xmlWrongClose', { open: `<${open.name}>`, close: `</${token.name}>` }, text, token.start);
         }
         if (stack.length === 1 && token.name === 'type') finishItem(token.end);
       } else if ((token.kind === 'text' || token.kind === 'cdata') && stack.length === 0
           && text.slice(token.start, token.end).trim()) {
-        throw new XmlError('There is text outside the main element', text, token.start);
+        throw new XmlError('xmlTextOutside', {}, text, token.start);
       }
     }
-    if (stack.length) throw new XmlError(`<${stack.at(-1).name}> is never closed`, text, stack.at(-1).start);
-    if (!rootSeen) throw new XmlError('There is no <types> element', text, 0);
+    if (stack.length) throw new XmlError('xmlNeverClosed', { tag: `<${stack.at(-1).name}>` }, text, stack.at(-1).start);
+    if (!rootSeen) throw new XmlError('xmlNoRoot', { root: '<types>' }, text, 0);
     gaps.push(text.slice(gapStart));
     return new TypesDocument(gaps, items, detectStyle(text, gaps, items));
   }

@@ -70,7 +70,7 @@ test('notices when another program changes or removes the file', async () => {
 test('a read-only file is left alone, with a clear message', async () => {
   const store = await opened();
   await chmod(file, 0o444);
-  await assert.rejects(store.save(xml(2)), /Couldn’t save types\.xml\. It’s read-only/);
+  await assert.rejects(store.save(xml(2)), ({ key, values }) => key === 'cantSave' && values.file === 'types.xml' && values.reason === 'reasonReadOnly');
   await chmod(file, 0o666);
   assert.equal(await read('types.xml'), xml(1));
   assert.deepEqual(await readdir(folder), ['types.xml']);
@@ -78,15 +78,15 @@ test('a read-only file is left alone, with a clear message', async () => {
 
 test('broken output is never written', async () => {
   const store = await opened();
-  await assert.rejects(store.save('<types><type></types>'), /nothing was saved/);
-  await assert.rejects(store.save(''), /nothing was saved/);
+  await assert.rejects(store.save('<types><type></types>'), { key: 'badOutput' });
+  await assert.rejects(store.save(''), { key: 'badOutput' });
   assert.equal(await read('types.xml'), xml(1));
 });
 
 test('files that aren’t types.xml are refused', async () => {
   await writeFile(file, '<events/>');
-  await assert.rejects(new FileStore().open(file), /main element is <events>/);
-  await assert.rejects(new FileStore().open(path.join(folder, 'gone.xml')), /isn’t there any more/);
+  await assert.rejects(new FileStore().open(file), { key: 'xmlWrongRoot' });
+  await assert.rejects(new FileStore().open(path.join(folder, 'gone.xml')), ({ key, values }) => key === 'cantOpen' && values.reason === 'reasonGone');
 });
 
 test('older encodings survive', async () => {

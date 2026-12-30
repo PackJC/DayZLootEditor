@@ -1,6 +1,6 @@
 // Starts the real app with its own temporary profile and files.
 
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,15 +12,19 @@ const PROJECT = fileURLToPath(new URL('../..', import.meta.url));
  * Opens the app on a file with the given bytes, or on the welcome screen without them.
  * The test's `after` hook closes the app and deletes the folder.
  */
-export async function launch(t, bytes, { size } = {}) {
+export async function launch(t, bytes, { size, language = 'en' } = {}) {
   const folder = await mkdtemp(path.join(tmpdir(), 'loot-editor-app-'));
   const file = path.join(folder, 'types.xml');
   if (bytes) await writeFile(file, bytes);
+  const profile = path.join(folder, 'profile');
+  await mkdir(profile);
+  // Not the language of the computer the tests run on.
+  await writeFile(path.join(profile, 'settings.json'), JSON.stringify({ language }));
   const electron = await _electron.launch({
     cwd: PROJECT,
     colorScheme: null, // Otherwise Playwright always reports a light theme.
     args: [
-      '.', `--user-data-dir=${path.join(folder, 'profile')}`,
+      '.', `--user-data-dir=${profile}`,
       // Windows pauses drawing in covered windows, which is right for people but not for tests.
       '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows',
       ...(bytes ? [file] : []),
@@ -53,7 +57,7 @@ export async function launch(t, bytes, { size } = {}) {
       .locator('.filter').filter({ has: page.getByText(name, { exact: true }) }),
     status: () => page.locator('#status').innerText(),
     names: () => page.locator('.row').evaluateAll((rows) => rows
-      .sort((a, b) => a.ariaRowIndex - b.ariaRowIndex).map((row) => row.firstChild.textContent)),
+      .sort((a, b) => a.ariaRowIndex - b.ariaRowIndex).map((row) => row.querySelector('.cell').textContent)),
   };
 }
 

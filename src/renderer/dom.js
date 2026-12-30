@@ -24,20 +24,12 @@ export function icon(name) {
   return svg;
 }
 
-export const byId = (id) => document.getElementById(id);
-
-const numbers = new Intl.NumberFormat('en');
-export const formatCount = (count) => numbers.format(count);
-export const countOf = (count, noun) => `${formatCount(count)} ${noun}${count === 1 ? '' : 's'}`;
-
-/** 5400 becomes "1 hour 30 minutes". */
-export function duration(seconds) {
-  const parts = [];
-  let left = seconds;
-  for (const [unit, size] of [['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]]) {
-    const amount = Math.floor(left / size);
-    left %= size;
-    if (amount) parts.push(countOf(amount, unit));
-  }
-  return parts.slice(0, 2).join(' ');
+/** A checkbox with its label. `row.input` is the checkbox itself. */
+export function check(label, { note = null, ...properties } = {}) {
+  const input = el('input', { type: 'checkbox', ...properties });
+  const row = el('label', { class: 'check' }, input, el('span', {}, label, note));
+  row.input = input;
+  return row;
 }
+
+export const byId = (id) => document.getElementById(id);

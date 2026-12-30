@@ -25,7 +25,7 @@ describe('editing', { concurrency: 4 }, () => {
     assert.equal(await app.status(), '1,530 items\n2 unsaved');
     assert.equal(await page.isDisabled('#save'), false);
 
-    await page.getByRole('button', { name: 'Police' }).last().click();
+    await page.locator('#inspector').getByRole('checkbox', { name: 'Police' }).click();
     assert.equal(await app.status(), '1,530 items\n4 unsaved');
     assert.match(await app.row('AK101').innerText(), /Military, Police/);
 
@@ -60,7 +60,7 @@ describe('editing', { concurrency: 4 }, () => {
     await app.row('AK101').click();
     await app.field('nominal').fill('lots');
     await page.keyboard.press('Enter');
-    await page.getByText('Use a whole number, 0 or higher').waitFor();
+    await page.getByText('Use a whole number, 0 or higher.').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await app.field('nominal').inputValue(), '2');
     assert.equal(await app.status(), '1,530 items');
@@ -97,7 +97,7 @@ describe('editing', { concurrency: 4 }, () => {
     await app.field('nominal').fill('6');
     await page.keyboard.press('Enter');
     await app.field('crafted').click();
-    await page.locator('#inspector .field select').selectOption({ label: 'tools' });
+    await page.locator('#category').selectOption({ label: 'tools' });
     await page.keyboard.press('Control+s');
     await page.waitForSelector('body:not(.unsaved)');
     const saved = (await app.read()).toString();
@@ -141,7 +141,7 @@ describe('editing', { concurrency: 4 }, () => {
     assert.deepEqual(descending, descending.toSorted((a, b) => b - a));
     assert.ok(descending[0] > ascending[0]);
 
-    await page.getByRole('button', { name: 'All items' }).click();
+    await page.getByRole('button', { name: 'Clear all' }).click();
     assert.equal(await app.status(), '1,530 items');
 
     await page.fill('#search', 'nothing has this name');
