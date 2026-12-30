@@ -1,42 +1,77 @@
 {
   "name": "dayz-loot-editor",
-  "version": "1.0.0",
-  "description": "DayZ Loot Editor",
-  "main": "main.js",
+  "productName": "DayZ Loot Editor",
+  "version": "2.0.0",
+  "description": "Edit the loot table (types.xml) of a DayZ server",
+  "type": "module",
+  "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder build --win  --publish never",
-
+    "test": "node --test \"test/*.test.js\"",
+    "test:app": "node --test --test-timeout=60000 \"test/e2e/*.test.js\"",
+    "build": "electron-builder build --win --publish never",
     "deploy": "electron-builder build --win --publish always"
   },
   "repository": {
-    "type" : "git",
-    "url" : "https://github.com/PackJC/DayZLootEditor.git"
+    "type": "git",
+    "url": "git+https://github.com/PackJC/DayZLootEditor.git"
   },
+  "homepage": "https://github.com/PackJC/DayZLootEditor#readme",
+  "bugs": "https://github.com/PackJC/DayZLootEditor/issues",
   "keywords": [
     "DayZ",
+    "types.xml",
+    "loot",
     "XML",
-    "Editor",
-    "edit",
+    "editor",
     "server tool"
   ],
   "author": "PackJC",
-  "license": "CC0-1.0",
-  "devDependencies": {
-    "chokidar": "^3.5.3",
-    "electron": "^17.1.2",
-    "electron-builder": "^22.14.13",
-    "electron-packager": "^15.4.0",
-    "electron-reloader": "^1.2.1",
-    "file-saver": "^2.0.5",
-    "fs-extra": "^10.0.0",
-    "xml2js": "^0.4.23"
+  "license": "GPL-3.0-only",
+  "build": {
+    "appId": "com.electron.dayz-loot-editor",
+    "copyright": "Copyright © 2022 PackJC",
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "media"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "media/icon.ico"
+    },
+    "nsis": {
+      "guid": "0380fd27-659e-5520-aa2f-193f7ca926f9",
+      "artifactName": "dayz-loot-editor-Setup-${version}.${ext}"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
   },
   "dependencies": {
-    "bootstrap": "^5.1.3",
-    "electron-updater": "^4.6.5",
-    "jquery": "^3.6.0",
-    "open": "^8.4.0",
-    "xml2js": "^0.4.23"
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   }
 }
