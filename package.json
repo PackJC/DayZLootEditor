@@ -45,6 +45,7 @@
       "icon": "media/icon.ico"
     },
     "nsis": {
+      "guid": "0380fd27-659e-5520-aa2f-193f7ca926f9",
       "artifactName": "dayz-loot-editor-Setup-${version}.${ext}"
     },
     "electronLanguages": [

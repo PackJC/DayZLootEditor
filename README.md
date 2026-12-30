@@ -12,6 +12,10 @@ A Windows app for editing the loot table of a DayZ server. Search for an item, c
 
 Get the installer from the [latest release](https://github.com/PackJC/DayZLootEditor/releases/latest).
 
+Windows may say it "protected your PC", because the installer isn't signed. Choose **More info**, then **Run anyway**.
+
+If you have version 1.0.0, download the new installer yourself. It replaces the old version.
+
 ## What it does
 
 - **Finds things fast.** Search by name, or filter by category, usage, value and tag. Click a column heading to sort.
@@ -60,6 +64,8 @@ npm start
 | `npm run deploy` | Builds it and publishes a GitHub release, which installed copies then update to |
 
 To run the tests on your own server's file too, set `DAYZ_TYPES_XML` to its path first. The tests only ever work on a copy.
+
+Keep `build.nsis.guid` in `package.json` as it is. Windows uses it to recognise 1.0.0 as the same app, so changing it would leave people with two copies.
 
 The code is plain JavaScript with no build step:
 
