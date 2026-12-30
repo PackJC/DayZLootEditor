@@ -91,8 +91,9 @@
     "playwright-core": "^1.66.1"
   },
   "overrides": {
-    "electron-updater": {
-      "semver": "^7.8.6"
-    }
+    "minimatch@^9.0.3": "^11.0.8",
+    "minimatch@^10.2.5": "^11.0.8",
+    "semver@^7.0.0": "^7.8.6",
+    "tar": "^8.2.2"
   }
 }
