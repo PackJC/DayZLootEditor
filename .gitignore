@@ -6,3 +6,4 @@ dist/
 build/
 electron-builder.yml
 .idea/
+.vs/
